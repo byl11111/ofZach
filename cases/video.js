@@ -16,6 +16,12 @@ const videoCases = (() => {
     let speed = 1;
     let cursor = 0;
     let lastFrame = performance.now();
+    const frame = document.createElement('canvas');
+    frame.width = 320;
+    frame.height = 240;
+    const frameContext = frame.getContext('2d');
+    let hasFrame = false;
+    let frameTime = 0;
 
     const toolbar = document.createElement('div');
     toolbar.className = 'video-playback';
@@ -96,15 +102,24 @@ const videoCases = (() => {
       draw(c, now) {
         const delta = Math.min((now - lastFrame) / 1000, .25);
         lastFrame = now;
+        if (video.readyState >= 2 && !video.seeking) {
+          if (frame.width !== video.videoWidth || frame.height !== video.videoHeight) {
+            frame.width = video.videoWidth;
+            frame.height = video.videoHeight;
+          }
+          frameContext.drawImage(video, 0, 0);
+          frameTime = video.currentTime;
+          hasFrame = true;
+        }
         if (video.readyState >= 2 && !nativePlayback() && speed !== 0) {
           cursor = ((cursor + delta * speed) % video.duration + video.duration) % video.duration;
           if (!video.seeking) video.currentTime = cursor;
         }
-        const progress = video.duration ? video.currentTime / video.duration : 0;
+        const progress = video.duration ? frameTime / video.duration : 0;
         let visible = 0;
-        if (video.readyState >= 2) {
+        if (hasFrame) {
           c.globalAlpha = 180 / 255;
-          c.drawImage(video, 0, 0);
+          c.drawImage(frame, 0, 0);
           c.globalAlpha = 1;
           c.lineWidth = 3;
           for (const line of [stroke, ...strokes]) {
