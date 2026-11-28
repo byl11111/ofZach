@@ -20,7 +20,7 @@ function create(entry) {
   if (entry.week <= 3) return earlyCases.create(entry);
   if (entry.week === 9 || entry.name === '1_particle_particle') return lateCases.create(entry, controls, report);
   if (entry.name.startsWith('vectorField')) return physicsCases.field(entry);
-  return physicsCases.create(entry);
+  return physicsCases.create(entry, controls);
 }
 function renderList() {
   const query = $('search').value.toLowerCase(); $('case-list').replaceChildren();
@@ -36,6 +36,8 @@ function renderList() {
   }
 }
 function instructions(entry) {
+  if (entry.name.includes('manyAreSlow')) return '移动鼠标观察万粒子运动。橙点是附近选中的一个粒子，红圈内互斥、蓝圈内有弱吸引；可切换邻域优化与原始计算，比较候选对数和耗时。空格打乱粒子。';
+  if (entry.name === '3_particle_particle_video') return '先看黑色粒子绕开红色手部边界；点“查看四格分析”对照原视频、灰度、背景和差分。空格重拍背景，D 切换视图，R 重置粒子。';
   if (entry.name === 'videoDrawing') return '在左上角播放的视频上，按住鼠标描手的轮廓后松开，再点“回到开头”。红线会在下一轮播放到相同时刻重新出现。空格清空，A 回到开头，+／− 调速；速度降至负数可倒放。';
   if (entry.name.endsWith('_video')) return '空格重拍背景，D 切换诊断画面，R 重置粒子，拖动替换粒子。摄像头力场可按 T 反转方向。';
   if (entry.name === '4_drawingWithTime_4') return '打开设备声音，按住画一笔后松开，红点沿笔迹循环控制声音。';
@@ -56,6 +58,8 @@ function selectCase() {
   sketch?.dispose?.(); pointer = null; active = next; controls.replaceChildren(); $('status').hidden = true;
   elapsed = previous = accumulated = 0;
   sketch = create(next);
+  if (next.name.includes('manyAreSlow') || next.name === '3_particle_particle_video') stage.before(controls);
+  else stage.after(controls);
   stage.classList.toggle('video-drawing', next.name === 'videoDrawing');
   $('case-title').textContent = next.title; $('case-file').textContent = next.id;
   $('principle').textContent = next.principle; $('adaptation').textContent = next.note;

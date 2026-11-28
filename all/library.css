@@ -17,6 +17,9 @@ button:disabled { opacity: .35; cursor: default; }
 #controls .video-timeline { display: flex; flex-wrap: wrap; width: 100%; }
 #controls .video-timeline input { flex: 1; min-width: 120px; max-width: 400px; }
 .video-feedback { color: var(--muted); }
+.computation-stats { flex-basis: 100%; color: var(--accent); font: 12px/1.8 ui-monospace, monospace; }
+#controls { margin-bottom: 10px; }
+#principle { white-space: pre-line; }
 #adaptation { margin-top: 8px; color: #dbbb91; font-size: .85rem; }
 details { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 15px; }
 summary { cursor: pointer; }

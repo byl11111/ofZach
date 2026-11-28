@@ -28,7 +28,60 @@ const physicsCases = (() => {
     p.x += p.vx; p.y += p.vy;
   }
 
-  function create(entry) {
+  function manyParticleForces(particles, optimized = true) {
+    if (particles.length < 2) return 0;
+    let candidates = 0;
+    const x = new Float64Array(particles.length), y = new Float64Array(particles.length);
+    const forceX = new Float64Array(particles.length), forceY = new Float64Array(particles.length);
+    for (let i = 0; i < particles.length; i++) { x[i] = particles[i].x; y[i] = particles[i].y; }
+    function apply(i, j) {
+      candidates++;
+      const dx = x[i] - x[j], dy = y[i] - y[j];
+      const squared = dx * dx + dy * dy;
+      if (!squared || squared >= 10000) return;
+      const distance = Math.sqrt(squared);
+      let strength = -.01 * (1 - distance / 100);
+      if (distance < 30) strength += 1 - distance / 30;
+      const weight = strength / distance;
+      const fx = dx * weight, fy = dy * weight;
+      forceX[i] += fx; forceY[i] += fy;
+      forceX[j] -= fx; forceY[j] -= fy;
+    }
+    if (optimized) {
+      const cellSize = 50;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < particles.length; i++) {
+        const cx = Math.floor(x[i] / cellSize), cy = Math.floor(y[i] / cellSize);
+        minX = Math.min(minX, cx); maxX = Math.max(maxX, cx);
+        minY = Math.min(minY, cy); maxY = Math.max(maxY, cy);
+      }
+      const columns = maxX - minX + 1, rows = maxY - minY + 1;
+      const heads = new Int32Array(columns * rows).fill(-1);
+      const next = new Int32Array(particles.length);
+      for (let i = 0; i < particles.length; i++) {
+        const cellX = Math.floor(x[i] / cellSize) - minX, cellY = Math.floor(y[i] / cellSize) - minY;
+        for (let gy = Math.max(0, cellY - 2); gy <= Math.min(rows - 1, cellY + 2); gy++) {
+          for (let gx = Math.max(0, cellX - 2); gx <= Math.min(columns - 1, cellX + 2); gx++) {
+            const left = (gx + minX) * cellSize, top = (gy + minY) * cellSize;
+            const dx = Math.max(left - x[i], 0, x[i] - left - cellSize);
+            const dy = Math.max(top - y[i], 0, y[i] - top - cellSize);
+            if (dx * dx + dy * dy >= 10000) continue;
+            for (let j = heads[gy * columns + gx]; j !== -1; j = next[j]) apply(i, j);
+          }
+        }
+        const cell = cellY * columns + cellX;
+        next[i] = heads[cell]; heads[cell] = i;
+      }
+    } else {
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = 0; j < i; j++) apply(i, j);
+      }
+    }
+    for (let i = 0; i < particles.length; i++) { particles[i].fx += forceX[i]; particles[i].fy += forceY[i]; }
+    return candidates;
+  }
+
+  function create(entry, controls) {
     const name = entry.name, week = entry.week;
     let mx = 0, my = 0, px = 0, py = 0, sx = 0, sy = 0, pressed = false;
     let particles = [], trail = [], links = [];
@@ -38,6 +91,25 @@ const physicsCases = (() => {
     let count = { singleParticle: 1, multiParticles: 1000, attractionRepulsion: 1000, multiForces: 20, multiForces2: 400, muscles: 4, shapes: 4, springs: 4 }[name] ?? (slow ? 10000 : fast ? 8000 : binning ? 2000 : 200);
     let damping = springs ? .05 : slow ? .08 : fast || binning || name === 'singleParticle' || name === 'multiParticles' || name === 'drawingWithParticles2' ? .01 : drawing ? .06 : name === 'attractionRepulsion' ? .09 : .12;
     const color = springs || fast || binning ? '#fff' : '#000';
+    let optimized = true, guides = true;
+    let candidates = 0, updateTime = 0;
+    let statistics;
+    if (slow && controls) {
+      const label = document.createElement('label'); label.textContent = '计算方式';
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', '粒子计算方式');
+      for (const [value, text] of [['nearby', '邻域优化'], ['all', '原始全对全（较慢）']]) {
+        const option = document.createElement('option'); option.value = value; option.textContent = text; select.append(option);
+      }
+      select.onchange = () => { optimized = select.value === 'nearby'; };
+      label.append(select); controls.append(label);
+      const resetButton = document.createElement('button'); resetButton.textContent = '打乱粒子（空格）';
+      resetButton.onclick = () => reset(); controls.append(resetButton);
+      const rangeLabel = document.createElement('label'); rangeLabel.textContent = '显示附近粒子的作用范围';
+      const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = guides;
+      checkbox.onchange = () => { guides = checkbox.checked; }; rangeLabel.append(checkbox); controls.append(rangeLabel);
+      statistics = document.createElement('output'); statistics.className = 'computation-stats'; controls.append(statistics);
+    }
     function reset() {
       particles = Array.from({ length: drawing ? 0 : count }, (_, i) => {
         if (name === 'singleParticle' || name === 'multiParticles') return particle(300, 300, random(-4, 4), random(-4, 4));
@@ -91,6 +163,7 @@ const physicsCases = (() => {
         for (const p of particles) { p.x = random(0, W); p.y = random(0, H); p.vx = p.vy = 0; }
       } },
       step(time) {
+        const started = slow ? performance.now() : 0;
         for (const p of particles) { p.fx = 0; p.fy = 0; }
         if (name === 'drawingWithParticles2') {
           const ox = sx, oy = sy; sx = .9 * sx + .1 * mx; sy = .9 * sy + .1 * my;
@@ -105,9 +178,7 @@ const physicsCases = (() => {
           if (springs && name !== 'springs') pointForce(p, mx, my, name === 'shapes' || name === 'muscles' ? 300 : 200, .7);
           if (name === 'muscles') p.fy += .1;
         }
-        if (slow) for (let i = 0; i < particles.length; i++) for (let j = 0; j < i; j++) {
-          pair(particles[i], particles[j], 100, -.01); pair(particles[i], particles[j], 30, 1);
-        }
+        if (slow) candidates = manyParticleForces(particles, optimized);
         if (fast) {
           particles.sort((a, b) => a.x - b.x);
           for (let i = 0; i < particles.length; i++) for (let j = i - 1; j >= 0 && particles[i].x - particles[j].x <= 10; j--) pair(particles[i], particles[j], 10, 1.1);
@@ -133,10 +204,26 @@ const physicsCases = (() => {
           a.fx += dx * f; a.fy += dy * f; b.fx -= dx * f; b.fy -= dy * f;
         }
         for (const p of particles) integrate(p, damping, springs && name !== 'springs' && name !== 'multiForces');
+        if (slow) updateTime = performance.now() - started;
         if (name === 'springs') { trail.push({ x: particles[3].x, y: particles[3].y }); if (trail.length > 150) trail.shift(); }
       },
       draw(c) {
-        if (name === 'drawingWithParticles2') {
+        if (slow) {
+          c.fillStyle = '#000'; c.beginPath();
+          for (const p of particles) { c.moveTo(p.x + 3, p.y); c.arc(p.x, p.y, 3, 0, Math.PI * 2); }
+          c.fill();
+          if (guides && particles.length) {
+            let nearest = particles[0], distance = Infinity;
+            for (const p of particles) { const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < distance) { distance = d; nearest = p; } }
+            circle(c, nearest.x, nearest.y, 30, '#c73d3d', true);
+            circle(c, nearest.x, nearest.y, 100, '#2657b0', true);
+            circle(c, nearest.x, nearest.y, 5, '#f27922');
+            c.fillStyle = 'rgba(255,255,255,.94)'; c.fillRect(10, 7, 425, 27);
+            c.font = '14px sans-serif'; c.fillStyle = '#1c2430';
+            c.fillText('红圈 30：近处排斥 · 蓝圈 100：远处弱吸引', 18, 26);
+          }
+          if (statistics) statistics.value = `10000 粒子 · 本次候选 ${candidates.toLocaleString()} 对 / 全部 49,995,000 对 · 更新 ${updateTime.toFixed(1)} ms`;
+        } else if (name === 'drawingWithParticles2') {
           c.beginPath(); c.strokeStyle = '#000';
           for (let i = 1; i < particles.length - 2; i++) {
             const a = particles[i - 1], b = particles[i], d = particles[i + 1], e = particles[i + 2];
@@ -198,5 +285,5 @@ const physicsCases = (() => {
       }
     };
   }
-  return { create, field, particle, pair, pointForce, integrate };
+  return { create, field, particle, pair, pointForce, integrate, manyParticleForces };
 })();

@@ -177,26 +177,64 @@ const videoCases = (() => {
         } catch { report('摄像头未开启。请允许摄像头权限后重试。'); }
       };
     } else { video.src = 'assets/fingers.mp4'; video.play().catch(() => report('请点击画布开始播放原视频。')); }
+    let decodedFrame = 0, frameCallback;
+    function onDecodedFrame(_now, metadata) {
+      decodedFrame = metadata.presentedFrames;
+      if (!disposed) frameCallback = video.requestVideoFrameCallback(onDecodedFrame);
+    }
+    if (video.requestVideoFrameCallback) frameCallback = video.requestVideoFrameCallback(onDecodedFrame);
     const buffer = document.createElement('canvas'); buffer.width = 320; buffer.height = 240;
     const b = buffer.getContext('2d', { willReadFrequently: true });
     const maskCanvas = document.createElement('canvas'); maskCanvas.width = 320; maskCanvas.height = 240;
     const maskContext = maskCanvas.getContext('2d');
-    let background, gray, mask, boundary = [], diagnostic = true, inward = false;
+    const grayCanvas = document.createElement('canvas'); grayCanvas.width = 320; grayCanvas.height = 240;
+    const backgroundCanvas = document.createElement('canvas'); backgroundCanvas.width = 320; backgroundCanvas.height = 240;
+    const grayContext = grayCanvas.getContext('2d');
+    const backgroundContext = backgroundCanvas.getContext('2d');
+    let background, gray, mask, boundary = [], diagnostic = camera, inward = false;
+    let threshold = 30, foregroundCount = 0;
+    let viewButton, pauseButton, analysis;
+    if (!camera) {
+      const toolbar = document.createElement('div'); toolbar.className = 'video-playback';
+      viewButton = document.createElement('button'); viewButton.textContent = '查看四格分析（D）';
+      viewButton.onclick = () => { diagnostic = !diagnostic; };
+      const snap = document.createElement('button'); snap.textContent = '重拍背景（空格）'; snap.onclick = () => { background = undefined; previousVideoTime = -1; };
+      const reset = document.createElement('button'); reset.textContent = '重置粒子（R）'; reset.onclick = () => { particles = particles.map(() => particle()); };
+      pauseButton = document.createElement('button'); pauseButton.textContent = '暂停视频';
+      pauseButton.onclick = () => { if (video.paused) video.play().catch(() => report('视频未能播放，请重试。')); else video.pause(); };
+      toolbar.append(viewButton, snap, reset, pauseButton); controls.append(toolbar);
+      const label = document.createElement('label'); label.textContent = '差分阈值';
+      const slider = document.createElement('input'); slider.type = 'range'; slider.min = 0; slider.max = 255; slider.step = 1; slider.value = threshold;
+      slider.setAttribute('aria-label', '差分阈值');
+      const value = document.createElement('output'); value.value = threshold;
+      slider.oninput = () => { threshold = Number(slider.value); value.value = threshold; previousVideoTime = -1; };
+      label.append(slider, value); controls.append(label);
+      analysis = document.createElement('output'); analysis.className = 'computation-stats'; controls.append(analysis);
+    }
     let previousVideoTime = -1;
     let particles = Array.from({ length: camera ? 1000 : 500 }, () => particle());
     function readFrame() {
-      if (video.readyState < 2 || video.currentTime === previousVideoTime) return;
-      previousVideoTime = video.currentTime;
+      const frameToken = video.requestVideoFrameCallback ? decodedFrame : Math.floor(video.currentTime * 25);
+      if (video.readyState < 2 || frameToken === previousVideoTime) return;
+      previousVideoTime = frameToken;
       b.drawImage(video, 0, 0, 320, 240);
       const image = b.getImageData(0, 0, 320, 240);
       gray = new Uint8Array(320 * 240);
       for (let i = 0; i < gray.length; i++) gray[i] = .299 * image.data[i * 4] + .587 * image.data[i * 4 + 1] + .114 * image.data[i * 4 + 2];
-      if (!background) background = gray.slice();
+      const captured = !background;
+      if (captured) background = gray.slice();
       mask = new Uint8Array(gray.length);
+      const grayImage = grayContext.createImageData(320, 240);
+      foregroundCount = 0;
       for (let i = 0; i < gray.length; i++) {
-        mask[i] = Math.abs(gray[i] - background[i]) > 30 ? 255 : 0;
+        mask[i] = Math.abs(gray[i] - background[i]) > threshold ? 255 : 0;
+        if (mask[i]) foregroundCount++;
+        grayImage.data[i * 4] = grayImage.data[i * 4 + 1] = grayImage.data[i * 4 + 2] = gray[i];
+        grayImage.data[i * 4 + 3] = 255;
         image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = mask[i];
       }
+      grayContext.putImageData(grayImage, 0, 0);
+      if (captured) backgroundContext.putImageData(grayImage, 0, 0);
       maskContext.putImageData(image, 0, 0);
       boundary = [];
       if (!camera) {
@@ -227,7 +265,7 @@ const videoCases = (() => {
         particles.shift(); particles.push(particle(x, y));
       },
       key(key) {
-        if (key === ' ') background = undefined;
+        if (key === ' ') { background = undefined; previousVideoTime = -1; }
         if (key === 'd') diagnostic = !diagnostic;
         if (key === 't' && camera) inward = !inward;
         if (key === 'r') particles = particles.map(() => particle());
@@ -249,27 +287,42 @@ const videoCases = (() => {
             p.fx = dx * .005 * (inward ? -1 : 1); p.fy = dy * .005 * (inward ? -1 : 1);
           }
           integrate(p, camera ? .08 : .01, !camera);
-          if (!camera && mask[y * 320 + x]) Object.assign(p, particle(random(0, W), 0));
+          if (!camera) {
+            const px = Math.max(0, Math.min(319, Math.floor(p.x / W * 320)));
+            const py = Math.max(0, Math.min(239, Math.floor(p.y / H * 240)));
+            if (mask[py * 320 + px]) Object.assign(p, particle(random(0, W), 0));
+          }
         }
       },
       draw(c) {
         if (video.readyState < 2) return;
+        if (!camera) {
+          for (const p of particles) circle(c, p.x, p.y, 4, '#000');
+          for (const edge of boundary) circle(c, edge.x, edge.y, 10, '#f00');
+          viewButton.textContent = diagnostic ? '显示粒子效果（D）' : '查看四格分析（D）';
+          pauseButton.textContent = video.paused ? '播放视频' : '暂停视频';
+          analysis.value = `500 粒子 · 视频 ${video.currentTime.toFixed(1)} 秒 · 白色前景 ${(foregroundCount / 768).toFixed(1)}% · 边界采样 ${boundary.length} 点`;
+        }
         if (diagnostic) {
-          c.drawImage(video, 20, 20, 320, 240); c.drawImage(maskCanvas, 360, 280);
+          c.drawImage(buffer, 20, 20, 320, 240); c.drawImage(maskCanvas, 360, 280);
           if (gray && background) {
-            const image = maskContext.createImageData(320, 240);
-            for (const [data, dx, dy] of [[gray, 360, 20], [background, 20, 280]]) {
-              for (let i = 0; i < data.length; i++) { image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = data[i]; image.data[i * 4 + 3] = 255; }
-              b.putImageData(image, 0, 0); c.drawImage(buffer, dx, dy);
-            }
+            c.drawImage(grayCanvas, 360, 20); c.drawImage(backgroundCanvas, 20, 280);
           }
-        } else {
+          c.font = '15px sans-serif';
+          for (const [text, x, y] of [['① 当前视频', 20, 20], ['② 当前灰度', 360, 20], ['③ 拍下的背景', 20, 280], ['④ 差分前景：白色是变化处', 360, 280]]) {
+            c.fillStyle = 'rgba(0,0,0,.8)'; c.fillRect(x, y, 320, 26); c.fillStyle = '#fff'; c.fillText(text, x + 8, y + 19);
+          }
+        } else if (camera) {
           c.globalAlpha = .2; c.drawImage(video, 0, 0, W, H); c.globalAlpha = 1;
-          for (const p of particles) circle(c, p.x, p.y, camera ? 3 : 4, '#000');
-          if (!camera) for (const edge of boundary) circle(c, edge.x, edge.y, 10, '#f00');
+          for (const p of particles) circle(c, p.x, p.y, 3, '#000');
+        } else {
+          c.fillStyle = 'rgba(255,255,255,.88)'; c.fillRect(12, 12, 590, 48);
+          c.fillStyle = '#222'; c.font = '15px sans-serif';
+          c.fillText('黑点：粒子 · 红点：检测到的变化边界', 22, 32);
+          c.fillText(boundary.length ? '观察粒子在红色边界附近被推开，进入白色前景的粒子从顶部重生。' : '背景已拍摄，等待视频里的手进入画面。', 22, 52);
         }
       },
-      dispose() { disposed = true; video.pause(); video.removeAttribute('src'); video.load(); stream?.getTracks().forEach(track => track.stop()); }
+      dispose() { disposed = true; if (frameCallback !== undefined) video.cancelVideoFrameCallback?.(frameCallback); video.pause(); video.removeAttribute('src'); video.load(); stream?.getTracks().forEach(track => track.stop()); }
     };
   }
   return { create };
