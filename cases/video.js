@@ -3,9 +3,152 @@
 const videoCases = (() => {
   const { W, H, circle, path, random } = earlyCases;
   const { particle, pointForce, pair, integrate } = physicsCases;
+  function drawingOnVideo(controls, report) {
+    const video = document.createElement('video');
+    video.src = 'assets/fingers.mp4';
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    let disposed = false;
+    let stroke = [];
+    let strokes = [];
+    let speed = 1;
+    let cursor = 0;
+    let lastFrame = performance.now();
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'video-playback';
+    toolbar.setAttribute('aria-label', '视频播放操作');
+    controls.append(toolbar);
+    const readout = document.createElement('output');
+    readout.setAttribute('aria-label', '视频时间与速度');
+    const timeline = document.createElement('input');
+    timeline.type = 'range';
+    timeline.min = 0;
+    timeline.max = 1;
+    timeline.step = .001;
+    timeline.value = 0;
+    timeline.setAttribute('aria-label', '视频进度');
+    const feedback = document.createElement('span');
+    feedback.className = 'video-feedback';
+
+    function nativePlayback() {
+      return speed >= .0625 && speed <= 16;
+    }
+    function applySpeed() {
+      lastFrame = performance.now();
+      cursor = video.currentTime;
+      if (nativePlayback()) {
+        video.playbackRate = speed;
+        video.play().catch(() => {
+          if (!disposed) report('请点击画布或播放按钮，开始播放视频。');
+        });
+      } else video.pause();
+    }
+    function seek(time) {
+      if (!Number.isFinite(video.duration)) return;
+      cursor = Math.max(0, Math.min(video.duration - .001, time));
+      video.currentTime = cursor;
+      lastFrame = performance.now();
+    }
+    function key(value) {
+      if (value === ' ') { stroke = []; strokes = []; }
+      if (value === 'a') seek(0);
+      if (value === '+' || value === '=' || value === '-') {
+        speed = Math.round((speed + (value === '-' ? -.05 : .05)) * 100) / 100;
+        applySpeed();
+      }
+    }
+    for (const [label, value] of [['回到开头 A', 'a'], ['清空笔迹 空格', ' '], ['减速 −', '-'], ['加速 +', '+']]) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => key(value);
+      toolbar.append(button);
+    }
+    toolbar.append(readout);
+    const timelineLabel = document.createElement('label');
+    timelineLabel.className = 'video-timeline';
+    timelineLabel.append('视频进度', timeline, feedback);
+    controls.append(timelineLabel);
+    timeline.oninput = () => seek(Number(timeline.value) * video.duration);
+    video.onloadedmetadata = applySpeed;
+    video.onerror = () => {
+      if (!disposed) report('原课件视频未能加载，请刷新后重试。');
+    };
+    video.play().catch(() => {});
+
+    return {
+      background: '#c8c8c8',
+      down() {
+        if (nativePlayback()) video.play().catch(() => {});
+      },
+      drag(x, y) {
+        if (video.readyState >= 2 && video.duration) {
+          stroke.push({ x, y, t: video.currentTime / video.duration });
+        }
+      },
+      up() {
+        // The C++ source keeps TS after copying it into strokes.
+        strokes.push(stroke.slice());
+      },
+      key,
+      draw(c, now) {
+        const delta = Math.min((now - lastFrame) / 1000, .25);
+        lastFrame = now;
+        if (video.readyState >= 2 && !nativePlayback() && speed !== 0) {
+          cursor = ((cursor + delta * speed) % video.duration + video.duration) % video.duration;
+          if (!video.seeking) video.currentTime = cursor;
+        }
+        const progress = video.duration ? video.currentTime / video.duration : 0;
+        let visible = 0;
+        if (video.readyState >= 2) {
+          c.globalAlpha = 180 / 255;
+          c.drawImage(video, 0, 0);
+          c.globalAlpha = 1;
+          c.lineWidth = 3;
+          for (const line of [stroke, ...strokes]) {
+            for (let i = 1; i < line.length; i++) {
+              if (line[i - 1].t < progress && line[i].t < progress) {
+                path(c, [line[i - 1], line[i]], '#f00');
+                if (line === stroke) visible++;
+              }
+            }
+          }
+          c.lineWidth = 1;
+        }
+        const labels = [
+          "press ' ' to clear",
+          'press a to reset video position',
+          'press + to increase video speed',
+          'press - to decrease video speed',
+          `video speed: ${speed.toFixed(3)}`
+        ];
+        c.font = '13px monospace';
+        const labelX = (video.videoWidth || 320) + 50;
+        labels.forEach((label, i) => {
+          const y = 50 + i * 30;
+          c.fillStyle = '#f0f';
+          c.fillRect(labelX - 3, y - 14, c.measureText(label).width + 6, 18);
+          c.fillStyle = '#fff';
+          c.fillText(label, labelX, y);
+        });
+        timeline.value = progress;
+        readout.value = `${video.currentTime.toFixed(1)} / ${Number.isFinite(video.duration) ? video.duration.toFixed(1) : '—'} 秒 · ${speed.toFixed(2)}×`;
+        feedback.textContent = stroke.length ? `已记录 ${stroke.length} 个点 · 当前显示 ${visible} 段` : '在视频上按住描画，下一轮会按原时刻重现红线';
+      },
+      dispose() {
+        disposed = true;
+        video.onloadedmetadata = video.onerror = null;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+    };
+  }
   function create(entry, controls, report) {
+    if (entry.name === 'videoDrawing') return drawingOnVideo(controls, report);
     const camera = entry.week === 6;
-    const drawing = entry.name === 'videoDrawing';
     const video = document.createElement('video');
     video.muted = true; video.loop = true; video.playsInline = true;
     let stream, disposed = false;
@@ -24,7 +167,7 @@ const videoCases = (() => {
     const maskCanvas = document.createElement('canvas'); maskCanvas.width = 320; maskCanvas.height = 240;
     const maskContext = maskCanvas.getContext('2d');
     let background, gray, mask, boundary = [], diagnostic = true, inward = false;
-    let stroke = [], strokes = [], previousVideoTime = -1;
+    let previousVideoTime = -1;
     let particles = Array.from({ length: camera ? 1000 : 500 }, () => particle());
     function readFrame() {
       if (video.readyState < 2 || video.currentTime === previousVideoTime) return;
@@ -66,24 +209,15 @@ const videoCases = (() => {
       background: '#c8c8c8',
       down() { if (!camera) video.play().catch(() => {}); },
       drag(x, y) {
-        if (drawing) stroke.push({ x, y, t: video.duration ? video.currentTime / video.duration : 0 });
-        else { particles.shift(); particles.push(particle(x, y)); }
+        particles.shift(); particles.push(particle(x, y));
       },
-      up() { if (drawing) strokes.push(stroke.slice()); },
       key(key) {
-        if (drawing) {
-          if (key === ' ') { strokes = []; stroke = []; }
-          if (key === 'a') video.currentTime = 0;
-          if (key === '+' || key === '-') video.playbackRate = Math.max(.0625, video.playbackRate + (key === '+' ? .05 : -.05));
-        } else {
-          if (key === ' ') background = undefined;
-          if (key === 'd') diagnostic = !diagnostic;
-          if (key === 't' && camera) inward = !inward;
-          if (key === 'r') particles = particles.map(() => particle());
-        }
+        if (key === ' ') background = undefined;
+        if (key === 'd') diagnostic = !diagnostic;
+        if (key === 't' && camera) inward = !inward;
+        if (key === 'r') particles = particles.map(() => particle());
       },
       step() {
-        if (drawing) return;
         readFrame();
         if (!mask) return;
         for (const p of particles) { p.fx = p.fy = 0; }
@@ -105,12 +239,6 @@ const videoCases = (() => {
       },
       draw(c) {
         if (video.readyState < 2) return;
-        if (drawing) {
-          c.globalAlpha = 180 / 255; c.drawImage(video, 0, 0); c.globalAlpha = 1; c.lineWidth = 3;
-          const t = video.currentTime / video.duration;
-          for (const line of [...strokes, stroke]) for (let i = 1; i < line.length; i++) if (line[i - 1].t < t && line[i].t < t) path(c, [line[i - 1], line[i]], '#f00');
-          c.lineWidth = 1; return;
-        }
         if (diagnostic) {
           c.drawImage(video, 20, 20, 320, 240); c.drawImage(maskCanvas, 360, 280);
           if (gray && background) {

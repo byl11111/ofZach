@@ -5,6 +5,7 @@ aside { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: a
 #case-list a { font-size: .85rem; white-space: normal; padding: 7px 10px; }
 #case-list small { display: block; font: 10px/1.4 monospace; overflow-wrap: anywhere; opacity: .7; }
 canvas { width: 100%; max-width: 1024px; }
+canvas.video-drawing { width: min(100%, max(400px, calc((100svh - 310px) * 4 / 3))); }
 .paging { display: flex; align-items: center; gap: 15px; margin-top: 12px; }
 button { border: 1px solid var(--border); color: inherit; background: #25251f; border-radius: 4px; padding: 5px 11px; cursor: pointer; }
 button:disabled { opacity: .35; cursor: default; }
@@ -12,6 +13,10 @@ button:disabled { opacity: .35; cursor: default; }
 #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; }
 #controls label { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
 #controls input { max-width: 120px; accent-color: var(--accent); }
+#controls .video-playback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+#controls .video-timeline { display: flex; flex-wrap: wrap; width: 100%; }
+#controls .video-timeline input { flex: 1; min-width: 120px; max-width: 400px; }
+.video-feedback { color: var(--muted); }
 #adaptation { margin-top: 8px; color: #dbbb91; font-size: .85rem; }
 details { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 15px; }
 summary { cursor: pointer; }

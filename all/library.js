@@ -36,7 +36,7 @@ function renderList() {
   }
 }
 function instructions(entry) {
-  if (entry.name === 'videoDrawing') return '拖动记录视频笔迹。空格清空，A 回到开头，+／− 调整播放速度。';
+  if (entry.name === 'videoDrawing') return '在左上角播放的视频上，按住鼠标描手的轮廓后松开，再点“回到开头”。红线会在下一轮播放到相同时刻重新出现。空格清空，A 回到开头，+／− 调速；速度降至负数可倒放。';
   if (entry.name.endsWith('_video')) return '空格重拍背景，D 切换诊断画面，R 重置粒子，拖动替换粒子。摄像头力场可按 T 反转方向。';
   if (entry.name === '4_drawingWithTime_4') return '打开设备声音，按住画一笔后松开，红点沿笔迹循环控制声音。';
   if (entry.name === 'scene') return '先点击画布获得键盘焦点，再按任意键切换场景。';
@@ -56,6 +56,7 @@ function selectCase() {
   sketch?.dispose?.(); pointer = null; active = next; controls.replaceChildren(); $('status').hidden = true;
   elapsed = previous = accumulated = 0;
   sketch = create(next);
+  stage.classList.toggle('video-drawing', next.name === 'videoDrawing');
   $('case-title').textContent = next.title; $('case-file').textContent = next.id;
   $('principle').textContent = next.principle; $('adaptation').textContent = next.note;
   $('instructions').textContent = instructions(next);
