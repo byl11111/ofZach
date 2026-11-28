@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在浏览器体验 algo2012 的七个原始案例，观察绘画、声音映射与粒子运动。">
+  <title>ofZach</title>
+  <link rel="stylesheet" href="cases.css">
+  <script src="noise.js" defer></script>
+  <script src="sketches.js" defer></script>
+  <script src="gallery.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="wordmark">ofZach <span>案例复刻</span></span>
+    <a href="../">打开此前的拉伸网页 ↗</a>
+  </header>
+  <main>
+    <nav id="case-list" aria-label="选择案例"></nav>
+    <section class="case" aria-labelledby="case-title">
+      <div class="case-header"><h1 id="case-title"></h1><span id="case-file"></span></div>
+      <p id="instructions"></p>
+      <canvas id="stage" width="1024" height="768" tabindex="0" aria-describedby="instructions"></canvas>
+      <div id="shortcuts" aria-label="原作快捷键"></div>
+      <p id="status" role="status" hidden></p>
+      <div class="explanation"><h2>算法原理</h2><p id="principle"></p></div>
+    </section>
+  </main>
+</body>
+</html>

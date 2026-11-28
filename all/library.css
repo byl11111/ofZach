@@ -1,0 +1,26 @@
+main { grid-template-columns: 260px minmax(0,1fr); }
+aside { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; padding-right: 8px; }
+#search { width: 100%; padding: 9px; margin-bottom: 12px; background: #22221e; border: 1px solid var(--border); color: inherit; border-radius: 4px; }
+#case-list h2 { color: #e4e5d7; font-size: .9rem; padding: 15px 10px 4px; margin: 0; }
+#case-list a { font-size: .85rem; white-space: normal; padding: 7px 10px; }
+#case-list small { display: block; font: 10px/1.4 monospace; overflow-wrap: anywhere; opacity: .7; }
+canvas { width: 100%; max-width: 1024px; }
+.paging { display: flex; align-items: center; gap: 15px; margin-top: 12px; }
+button { border: 1px solid var(--border); color: inherit; background: #25251f; border-radius: 4px; padding: 5px 11px; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+#position { color: var(--muted); font-size: .8rem; }
+#controls { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; }
+#controls label { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
+#controls input { max-width: 120px; accent-color: var(--accent); }
+#adaptation { margin-top: 8px; color: #dbbb91; font-size: .85rem; }
+details { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 15px; }
+summary { cursor: pointer; }
+details label { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+select { max-width: 100%; padding: 5px; background: #25251f; color: inherit; }
+pre { max-height: 600px; overflow: auto; background: #080809; color: #d6ddcc; font: 12px/1.6 monospace; padding: 18px; tab-size: 4; }
+@media(max-width:760px) {
+  main { display: block; }
+  aside { position: static; max-height: 220px; margin-bottom: 22px; }
+  #case-list { display: block; }
+  #case-list a { display: inline-block; max-width: 50%; vertical-align: top; }
+}
