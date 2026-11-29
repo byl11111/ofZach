@@ -20,6 +20,15 @@ button:disabled { opacity: .35; cursor: default; }
 .computation-stats { flex-basis: 100%; color: var(--accent); font: 12px/1.8 ui-monospace, monospace; }
 #controls { margin-bottom: 10px; }
 #principle { white-space: pre-line; }
+#algorithm { margin-top: 18px; min-width: 0; }
+.algorithm-name { margin: 0 0 10px; font-size: 1rem; color: var(--accent); line-height: 1.65; }
+.algorithm-symbols { font-size: .85rem; margin: 0 0 14px; color: var(--muted); }
+.algorithm-formulas { padding: 12px 16px; background: #080809; border-left: 2px solid var(--accent); }
+.algorithm-formulas p { margin: 0; font: 13px/1.95 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; color: #e4e5d7; }
+.algorithm-formulas p + p { margin-top: 8px; }
+.algorithm-detail { margin-top: 14px; }
+.algorithm-detail h4 { margin: 0 0 4px; font-size: .85rem; }
+.algorithm-detail p { margin: 0; font-size: .85rem; line-height: 1.85; overflow-wrap: anywhere; }
 #adaptation { margin-top: 8px; color: #dbbb91; font-size: .85rem; }
 details { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 15px; }
 summary { cursor: pointer; }

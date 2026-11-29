@@ -25,7 +25,7 @@ function create(entry) {
 function renderList() {
   const query = $('search').value.toLowerCase(); $('case-list').replaceChildren();
   for (let week = 1; week <= 9; week++) {
-    const entries = catalog.filter(e => e.week === week && `${e.title} ${e.name} ${e.principle}`.toLowerCase().includes(query));
+    const entries = catalog.filter(e => e.week === week && `${e.title} ${e.name} ${e.principle} ${e.algorithm?.name ?? ''}`.toLowerCase().includes(query));
     if (!entries.length) continue;
     const heading = document.createElement('h2'); heading.textContent = `Week ${week} · ${entries.length}`; $('case-list').append(heading);
     for (const entry of entries) {
@@ -62,7 +62,7 @@ function selectCase() {
   else stage.after(controls);
   stage.classList.toggle('video-drawing', next.name === 'videoDrawing');
   $('case-title').textContent = next.title; $('case-file').textContent = next.id;
-  $('principle').textContent = next.principle; $('adaptation').textContent = next.note;
+  renderAlgorithm(next); $('adaptation').textContent = next.note;
   $('instructions').textContent = instructions(next);
   $('source-file').replaceChildren();
   for (const name of Object.keys(next.sources)) { const option = document.createElement('option'); option.value = option.textContent = name; $('source-file').append(option); }
@@ -70,6 +70,27 @@ function selectCase() {
   const index = catalog.indexOf(next); $('position').textContent = `${index + 1} / ${catalog.length}`;
   $('previous').disabled = index === 0; $('next').disabled = index === catalog.length - 1;
   stage.setAttribute('aria-label', next.title); renderList();
+}
+function renderAlgorithm(entry) {
+  const data = entry.algorithm, container = $('algorithm');
+  $('principle').textContent = data?.summary ?? entry.principle;
+  container.replaceChildren(); container.hidden = !data;
+  if (!data) return;
+  const title = document.createElement('h3'); title.className = 'algorithm-name'; title.textContent = data.name;
+  const symbols = document.createElement('p'); symbols.className = 'algorithm-symbols'; symbols.textContent = data.symbols;
+  container.append(title, symbols);
+  const formulas = document.createElement('div'); formulas.className = 'algorithm-formulas';
+  formulas.setAttribute('role', 'group'); formulas.setAttribute('aria-label', '核心公式');
+  for (const formula of data.formulas) {
+    const line = document.createElement('p'); line.textContent = formula; formulas.append(line);
+  }
+  container.append(formulas);
+  for (const [label, value] of [['关键步骤', data.steps], ['参数与复用', data.reuse]]) {
+    const block = document.createElement('div'); block.className = 'algorithm-detail';
+    const heading = document.createElement('h4'); heading.textContent = label;
+    const body = document.createElement('p'); body.textContent = value;
+    block.append(heading, body); container.append(block);
+  }
 }
 function showSource() { $('source-code').textContent = active.sources[$('source-file').value] ?? ''; }
 $('source-file').onchange = showSource; $('search').oninput = renderList;
