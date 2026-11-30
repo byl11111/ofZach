@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>创意编程课件 · 案例库</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="案例目录">
+      <div class="brand"><span aria-hidden="true"></span>创意编程课件</div>
+      <div class="sidebar-heading"><h2>案例目录</h2><output id="case-count"></output></div>
+      <label class="filter"><span class="sr-only">搜索案例、章节或文件夹</span><input id="search" type="search" placeholder="搜索案例、章节或文件夹"></label>
+      <nav id="directory" aria-label="文件夹与章节"></nav>
+    </aside>
+    <main class="main">
+      <div class="location">
+        <p id="crumb"></p>
+        <div class="pagination">
+          <button id="jump-math" type="button">数理原理 ↓</button>
+          <button id="prev" type="button" aria-label="上一个案例">←</button>
+          <button id="next" type="button" aria-label="下一个案例">→</button>
+        </div>
+      </div>
+      <header class="case-head">
+        <h1 id="title"></h1>
+        <p id="case-id"></p>
+        <p id="instructions"></p>
+      </header>
+      <div id="player"></div>
+      <section class="explanation" id="explanation">
+        <h2>数理原理</h2>
+        <p id="principle"></p>
+        <div id="formulas" class="formulas"></div>
+        <ol id="algorithm"></ol>
+        <p class="adaptation" id="adaptation" hidden></p>
+      </section>
+      <details class="source" id="source">
+        <summary id="source-label">查看原始 C++ 源码</summary>
+        <label>文件 <select id="source-select"></select></label>
+        <pre tabindex="0"><code id="source-code"></code></pre>
+        <p id="folder"></p>
+      </details>
+    </main>
+  </div>
+  <script src="catalog.js"></script>
+  <script src="common.js"></script>
+  <script src="drawing.js"></script>
+  <script src="sound.js"></script>
+  <script src="vision.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

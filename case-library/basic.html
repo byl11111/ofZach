@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Drawing with Time 基础线条的交互复刻。体验静音原版和使用课件原音的有声绘图。">
+  <title>点与线 · Drawing with Time</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f2eb;
+      --white: #fff;
+      --ink: #25241f;
+      --muted: #605d53;
+      --rule: #d7d3c8;
+      --accent: #a53d24;
+      --accent-tint: #f2e7dc;
+      --mono: "Cascadia Code", "IBM Plex Mono", Consolas, monospace;
+      --serif: Georgia, "Source Han Serif SC", "Noto Serif SC", "Songti SC", SimSun, serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.65 system-ui, "Microsoft YaHei", sans-serif;
+    }
+    main, footer { width: min(1180px, calc(100% - 72px)); margin-inline: auto; }
+    .masthead {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-block: 20px;
+      border-bottom: 1px solid var(--rule);
+      font: 600 11px/1.4 var(--mono);
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .mark { position: relative; width: 18px; height: 18px; }
+    .mark::before, .mark::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      background: var(--accent);
+    }
+    .mark::before { width: 2px; height: 20px; top: -1px; transform: rotate(45deg); }
+    .mark::after { width: 6px; height: 6px; top: -1px; left: 12px; border-radius: 50%; }
+    .hero { padding-block: 30px 26px; }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    h1 {
+      font: 600 clamp(42px, 6vw, 76px)/1.13 var(--serif);
+      letter-spacing: -.045em;
+    }
+    .hero .intro {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 20px;
+      margin-top: 12px;
+      color: var(--muted);
+    }
+    .intro a {
+      color: var(--accent);
+      font-size: 13px;
+      text-underline-offset: 3px;
+    }
+    .version-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      margin-bottom: 10px;
+    }
+    .version-label { color: var(--muted); font-size: 13px; }
+    .version-bar button { background: var(--white); }
+    .version-bar button[aria-pressed="true"] {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--white);
+    }
+    .experiment {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(250px, 315px);
+      border: 1px solid var(--rule);
+    }
+    .drawing { min-width: 0; background: var(--white); }
+    .drawing-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      min-height: 55px;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .drawing-bar h2 { font-size: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      min-height: 32px;
+      padding: 3px 11px;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      background: transparent;
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--paper); border-color: var(--muted); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .surface { position: relative; }
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      color: var(--muted);
+      text-align: center;
+      pointer-events: none;
+    }
+    [hidden] { display: none; }
+    .canvas-caption {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .canvas-size { font-family: var(--mono); }
+    .inspector {
+      display: flex;
+      flex-direction: column;
+      padding: 21px 22px 20px;
+      border-left: 1px solid var(--rule);
+      background: #ece9df;
+    }
+    .inspector h2 { font: 600 24px/1.3 var(--serif); }
+    .inspector p { margin-top: 8px; color: var(--muted); font-size: 13px; }
+    .readings { margin-top: 19px; }
+    .reading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 0;
+      border-top: 1px solid var(--rule);
+      font-size: 13px;
+    }
+    .reading dt { white-space: nowrap; color: var(--muted); }
+    .reading dd { font: 600 13px/1.4 var(--mono); text-align: right; }
+    .distance dd { color: var(--accent); }
+    .scrubber {
+      margin-top: 12px;
+      padding-top: 15px;
+      border-top: 1px solid var(--rule);
+    }
+    .scrubber-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+    .scrubber output { font-family: var(--mono); color: var(--accent); }
+    input[type="range"] { display: block; width: 100%; margin: 12px 0 10px; accent-color: var(--accent); }
+    .inspect-option { display: flex; align-items: center; gap: 7px; width: fit-content; font-size: 13px; }
+    .inspect-option input { margin: 0; accent-color: var(--accent); }
+    .sound-panel {
+      margin-top: 16px;
+      padding: 10px 11px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+    }
+    .sound-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 9px;
+    }
+    .sound-controls button { background: var(--white); }
+    .sound-controls output { color: var(--accent); font-size: 12px; }
+    .inspector .note { margin-top: auto; padding-top: 22px; }
+    .math { margin-top: 42px; }
+    .math h2 { font: 600 32px/1.2 var(--serif); }
+    .math-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 26px;
+      margin-top: 16px;
+      padding-top: 17px;
+      border-top: 1px solid var(--rule);
+    }
+    .math h3 { font-size: 16px; }
+    .math p { margin-top: 8px; color: var(--muted); font-size: 14px; }
+    .formula {
+      display: block;
+      margin-top: 11px;
+      padding: 8px 10px;
+      border-left: 2px solid var(--accent);
+      background: var(--accent-tint);
+      color: var(--ink);
+      font: 13px/1.6 var(--mono);
+      overflow-wrap: anywhere;
+    }
+    .time-note {
+      margin-top: 23px;
+      padding: 13px 0;
+      border-block: 1px solid var(--rule);
+    }
+    .time-note p { margin: 0; }
+    .time-note strong { color: var(--ink); }
+    .sound-math { margin-top: 18px; }
+    footer {
+      padding-block: 18px 28px;
+      color: var(--muted);
+      font: 12px/1.6 var(--mono);
+    }
+    @media (max-width: 790px) {
+      main, footer { width: calc(100% - 36px); }
+      .experiment { grid-template-columns: minmax(0, 1fr); }
+      .inspector { border-left: 0; border-top: 1px solid var(--rule); }
+      .math-grid { gap: 14px; }
+    }
+    @media (max-width: 560px) {
+      .masthead { padding-block: 15px; }
+      .hero { padding-block: 22px; }
+      .math { margin-top: 30px; }
+      .math-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+      .inspector { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead"><span class="mark" aria-hidden="true"></span>Drawing with Time / Basic Line</header>
+    <section class="hero">
+      <h1>点与线</h1>
+      <div class="intro">
+        <p>在画布上按住拖动，观察一笔如何由离散的坐标变成连续的折线。</p>
+        <a href="#math-title">查看数理原理 ↓</a>
+      </div>
+    </section>
+
+    <div class="version-bar" role="group" aria-labelledby="version-label">
+      <span class="version-label" id="version-label">绘图版本</span>
+      <div class="actions">
+        <button id="silent-mode" type="button" aria-pressed="true">静音原版</button>
+        <button id="sound-mode" type="button" aria-pressed="false">有声绘图</button>
+      </div>
+    </div>
+
+    <section class="experiment" aria-label="绘线实验">
+      <div class="drawing">
+        <div class="drawing-bar">
+          <h2 id="canvas-title">绘图画布</h2>
+          <div class="actions">
+            <button id="example" type="button">加载示例</button>
+            <button id="clear" type="button">清空画布</button>
+          </div>
+        </div>
+        <div class="surface">
+          <canvas id="drawing" width="1024" height="768" aria-labelledby="canvas-title" aria-describedby="canvas-caption">
+            当前浏览器需要支持 Canvas 才能绘图。
+          </canvas>
+          <p class="empty" id="empty" hidden>在这里按住并拖动，画出第一笔。</p>
+        </div>
+        <div class="canvas-caption" id="canvas-caption">
+          <span id="drawing-status">示例轨迹 · 在画布上按下即可开始自己的绘图</span>
+          <span class="canvas-size">1024 × 768</span>
+        </div>
+      </div>
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <h2 id="inspector-title">采样点观察</h2>
+        <p>移动滑块，查看每个点与它前一个点的关系。</p>
+        <dl class="readings">
+          <div class="reading"><dt>采样点数</dt><dd id="count">0</dd></div>
+          <div class="reading"><dt>前一点 P<sub>i−1</sub></dt><dd id="previous">—</dd></div>
+          <div class="reading"><dt>当前点 P<sub>i</sub></dt><dd id="current">—</dd></div>
+          <div class="reading"><dt>坐标差 (Δx, Δy)</dt><dd id="delta">—</dd></div>
+          <div class="reading distance"><dt>线段长度 d<sub>i</sub></dt><dd id="distance">—</dd></div>
+        </dl>
+        <div class="scrubber">
+          <div class="scrubber-head">
+            <label for="point-index">选择采样点</label>
+            <output id="point-number" for="point-index">—</output>
+          </div>
+          <input id="point-index" type="range" min="1" max="1" value="1" step="1">
+          <label class="inspect-option"><input id="highlight" type="checkbox" checked> 标出当前线段</label>
+        </div>
+        <div class="sound-panel" id="sound-panel" hidden>
+          <div class="sound-controls">
+            <button id="preview-sound" type="button">试听原音</button>
+            <output id="sound-status" aria-live="polite"></output>
+          </div>
+          <p>画完一笔松手时发声。结束位置越高，音调越高。</p>
+        </div>
+        <p class="note">画布左上角是原点，向右为 x 正方向，向下为 y 正方向。</p>
+      </aside>
+    </section>
+
+    <section class="math" aria-labelledby="math-title">
+      <h2 id="math-title">线是怎么画出来的？</h2>
+      <div class="math-grid">
+        <article>
+          <h3>采样坐标</h3>
+          <p>鼠标按下时存一个点，拖动事件到来时再存一个点。程序把它们按发生顺序放进同一个列表。</p>
+          <span class="formula">P<sub>i</sub> = (x<sub>i</sub>, y<sub>i</sub>)</span>
+        </article>
+        <article>
+          <h3>用直线连接</h3>
+          <p>每次连接相邻两点。λ 从 0 变到 1，就沿一条线段从前一点走到当前点。松开后换个位置再按下，也会接上上一笔的末点。</p>
+          <span class="formula">P(λ) = (1 − λ)P<sub>i−1</sub> + λP<sub>i</sub><br>0 ≤ λ ≤ 1</span>
+        </article>
+        <article>
+          <h3>用勾股定理量距离</h3>
+          <p>横向坐标差 Δx 和纵向坐标差 Δy 是直角三角形的两条直角边。斜边长就是观察区显示的距离。比如坐标差为 (3, 4)，线段长就是 5 个逻辑像素。</p>
+          <span class="formula">d<sub>i</sub> = √(Δx² + Δy²)</span>
+        </article>
+      </div>
+      <div class="time-note">
+        <p><strong>时间存在哪里？</strong> 源码在按下时记录起始时刻。给每个点的 <code>t</code> 赋值的语句被注释掉了，因此绘制只用到坐标和点的顺序。要从轨迹计算分段平均速率，还需为每个点保存时间，再用 <code>d<sub>i</sub> / Δt</code>。</p>
+      </div>
+      <article class="sound-math" id="sound-math" hidden>
+        <h3>纵坐标怎么变成音高？</h3>
+        <p>用最后一个采样点的纵坐标 y 除以画布高度 H，再把结果限制在 0 到 1。这个比例决定原音的播放速率。画布中央播放原来的音高，顶边高一个八度，底边低一个八度。</p>
+        <span class="formula">u = clamp(y / H, 0, 1)　·　播放速率 = 2<sup>1 − 2u</sup></span>
+      </article>
+    </section>
+    <audio id="sample-audio" src="assets/f00ba06f97165486.wav" preload="auto" hidden></audio>
+  </main>
+  <footer>Windows 和 macOS 工程共享同一套静音绘图源码。有声绘图是使用随附原音 drawbar_c4_a.aif 制作的网页扩展。</footer>
+
+  <script>
+    const canvas = document.getElementById('drawing');
+    const context = canvas.getContext('2d');
+    const indexControl = document.getElementById('point-index');
+    const highlight = document.getElementById('highlight');
+    const drawingStatus = document.getElementById('drawing-status');
+    const empty = document.getElementById('empty');
+    const silentMode = document.getElementById('silent-mode');
+    const soundMode = document.getElementById('sound-mode');
+    const soundPanel = document.getElementById('sound-panel');
+    const soundMath = document.getElementById('sound-math');
+    const soundStatus = document.getElementById('sound-status');
+    const sampleAudio = document.getElementById('sample-audio');
+    const readings = Object.fromEntries(
+      ['count', 'previous', 'current', 'delta', 'distance', 'point-number']
+        .map(id => [id, document.getElementById(id)])
+    );
+    const size = { width: 1024, height: 768 };
+    const accent = '#a53d24';
+    let points = [];
+    let selected = 0;
+    let pointer = null;
+    let showingExample = false;
+    let soundEnabled = false;
+    let frame = null;
+
+    function setSoundMode(enabled) {
+      soundEnabled = enabled;
+      silentMode.setAttribute('aria-pressed', String(!enabled));
+      soundMode.setAttribute('aria-pressed', String(enabled));
+      soundPanel.hidden = !enabled;
+      soundMath.hidden = !enabled;
+      sampleAudio.pause();
+      soundStatus.textContent = '';
+    }
+
+    function playSample(rate) {
+      sampleAudio.pause();
+      sampleAudio.currentTime = 0;
+      sampleAudio.preservesPitch = false;
+      sampleAudio.playbackRate = rate;
+      soundStatus.textContent = `播放速率 ${rate.toFixed(2)}×`;
+      sampleAudio.play().catch(error => {
+        if (soundEnabled && error.name !== 'AbortError') {
+          soundStatus.textContent = '音频未能播放，请点击试听重试';
+        }
+      });
+    }
+
+    // Sample an illustrative path. User input is stored directly as pointer coordinates.
+    function examplePoints() {
+      const start = [124, 493];
+      const curves = [
+        { handles: [[220, 563], [345, 564], [436, 472]], steps: 21 },
+        { handles: [[528, 380], [596, 187], [502, 151]], steps: 23 },
+        { handles: [[418, 119], [339, 287], [384, 397]], steps: 23 },
+        { handles: [[435, 519], [549, 590], [675, 534]], steps: 21 },
+        { handles: [[798, 482], [789, 379], [829, 368]], steps: 15 },
+        { handles: [[862, 358], [875, 410], [905, 391]], steps: 10 }
+      ];
+      const result = [{ x: start[0], y: start[1] }];
+      let from = start;
+      for (const { handles: [first, second, end], steps } of curves) {
+        for (let step = 1; step <= steps; step += 1) {
+          const t = step / steps;
+          const u = 1 - t;
+          const sample = axis => Math.round(
+            u ** 3 * from[axis] + 3 * u ** 2 * t * first[axis]
+            + 3 * u * t ** 2 * second[axis] + t ** 3 * end[axis]
+          );
+          result.push({ x: sample(0), y: sample(1) });
+        }
+        from = end;
+      }
+      return result;
+    }
+
+    function drawSegment(from, to) {
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      context.stroke();
+    }
+
+    function drawCircle(point, radius) {
+      context.beginPath();
+      context.arc(point.x, point.y, radius, 0, 2 * Math.PI);
+      context.fill();
+    }
+
+    function paint() {
+      context.setTransform(canvas.width / size.width, 0, 0, canvas.height / size.height, 0, 0);
+      context.clearRect(0, 0, size.width, size.height);
+      context.fillStyle = '#000';
+      context.strokeStyle = '#000';
+      context.lineWidth = 1;
+      for (let i = 1; i < points.length; i += 1) {
+        drawSegment(points[i - 1], points[i]);
+        drawCircle(points[i], 5);
+      }
+      if (highlight.checked && selected > 0) {
+        const current = points[selected];
+        const previous = points[selected - 1];
+        context.strokeStyle = accent;
+        context.fillStyle = accent;
+        context.lineWidth = 3;
+        drawSegment(previous, current);
+        drawCircle(previous, 5);
+        drawCircle(current, 7);
+        context.beginPath();
+        context.arc(current.x, current.y, 13, 0, 2 * Math.PI);
+        context.lineWidth = 1.5;
+        context.stroke();
+      }
+    }
+
+    function updateInspector() {
+      const current = points[selected];
+      const previous = points[selected - 1];
+      readings.count.textContent = points.length;
+      readings.current.textContent = current ? `(${current.x}, ${current.y})` : '—';
+      readings.previous.textContent = previous ? `(${previous.x}, ${previous.y})` : '—';
+      readings['point-number'].textContent = current ? `${selected + 1} / ${points.length}` : '—';
+      readings.delta.textContent = '—';
+      readings.distance.textContent = '—';
+      if (previous) {
+        const dx = current.x - previous.x;
+        const dy = current.y - previous.y;
+        readings.delta.textContent = `(${dx}, ${dy})`;
+        readings.distance.textContent = `${Math.hypot(dx, dy).toFixed(2)} px`;
+      }
+      indexControl.max = Math.max(1, points.length);
+      indexControl.value = selected + 1;
+      indexControl.disabled = points.length < 2;
+      empty.hidden = points.length > 0;
+    }
+
+    function scheduleRender() {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        paint();
+        updateInspector();
+      });
+    }
+
+    function resizeCanvas() {
+      const bounds = canvas.getBoundingClientRect();
+      const density = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(bounds.width * density));
+      canvas.height = Math.max(1, Math.round(bounds.height * density));
+      scheduleRender();
+    }
+
+    function addPoint(event) {
+      const bounds = canvas.getBoundingClientRect();
+      points.push({
+        x: Math.round((event.clientX - bounds.left) * size.width / bounds.width),
+        y: Math.round((event.clientY - bounds.top) * size.height / bounds.height)
+      });
+      selected = points.length - 1;
+      scheduleRender();
+    }
+
+    function resetDrawing(nextPoints, nextIndex, example) {
+      if (pointer !== null) {
+        const oldPointer = pointer;
+        pointer = null;
+        if (canvas.hasPointerCapture(oldPointer)) canvas.releasePointerCapture(oldPointer);
+      }
+      points = nextPoints;
+      selected = nextIndex;
+      showingExample = example;
+      drawingStatus.textContent = example
+        ? '示例轨迹 · 在画布上按下即可开始自己的绘图'
+        : '按住拖动 · 抬起后再画会接到上一笔';
+      scheduleRender();
+    }
+
+    function loadExample() {
+      resetDrawing(examplePoints(), 75, true);
+    }
+
+    canvas.addEventListener('pointerdown', event => {
+      if (pointer !== null || event.button !== 0) return;
+      if (showingExample) resetDrawing([], 0, false);
+      pointer = event.pointerId;
+      canvas.setPointerCapture(pointer);
+      addPoint(event);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (event.pointerId === pointer) addPoint(event);
+    });
+    canvas.addEventListener('pointerup', event => {
+      if (event.pointerId !== pointer) return;
+      pointer = null;
+      if (soundEnabled) {
+        const heightRatio = Math.max(0, Math.min(1, points.at(-1).y / size.height));
+        playSample(2 ** (1 - 2 * heightRatio));
+      }
+    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      canvas.addEventListener(type, event => {
+        if (event.pointerId === pointer) pointer = null;
+      });
+    }
+    document.getElementById('example').addEventListener('click', loadExample);
+    document.getElementById('clear').addEventListener('click', () => resetDrawing([], 0, false));
+    silentMode.addEventListener('click', () => setSoundMode(false));
+    soundMode.addEventListener('click', () => setSoundMode(true));
+    document.getElementById('preview-sound').addEventListener('click', () => playSample(1));
+    indexControl.addEventListener('input', () => {
+      selected = indexControl.valueAsNumber - 1;
+      scheduleRender();
+    });
+    highlight.addEventListener('change', scheduleRender);
+    new ResizeObserver(resizeCanvas).observe(canvas);
+    window.addEventListener('resize', resizeCanvas);
+    loadExample();
+    resizeCanvas();
+  </script>
+</body>
+</html>
